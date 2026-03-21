@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
+import type { BookingItem } from '../../../interface'
 
 interface BookState {
   bookItems: BookingItem[]
