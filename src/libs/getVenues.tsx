@@ -1,7 +1,7 @@
 import { VenueJson } from '../../interface'
 
 export default async function getVenues(): Promise<VenueJson> {
-  const response = await fetch('https://a08-venue-explorer-backend-3.vercel.app/api/v1/venues', {
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/campgrounds`, {
     cache: 'no-store',
   })
 

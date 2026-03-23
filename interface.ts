@@ -9,7 +9,8 @@ export interface VenueItem {
     picture: string,
     dailyrate: number,
     __v: number,
-    id: string
+    id: string,
+    region: string
   }
   
   export interface VenueJson {
@@ -25,3 +26,16 @@ export interface VenueItem {
     venue: string;
     bookDate: string;
   }
+
+export interface BackendBookingItem {
+  _id: string;
+  bookDate: string;
+  user: string;
+  campground: {
+    _id: string;
+    name: string;
+    address: string;
+    tel: string;
+  };
+  createdAt: string;
+}

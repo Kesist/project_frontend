@@ -17,7 +17,7 @@ export interface VenueSingleJson {
 
 export default async function getVenue(id: string): Promise<VenueSingleJson> {
   const response = await fetch(
-    `https://a08-venue-explorer-backend-3.vercel.app/api/v1/venues/${id}`,
+    `${process.env.NEXT_PUBLIC_API_URL}/api/v1/campgrounds/${id}`,
     { cache: 'no-store' }
   )
 

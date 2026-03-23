@@ -1,29 +1,90 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useDispatch } from 'react-redux'
-import { TextField, Select, MenuItem } from '@mui/material'
+import { useSession, signIn } from 'next-auth/react'
+import { TextField, Select, MenuItem, Alert } from '@mui/material'
 import DateReserve from '../../components/DateReserve'
 import { addBooking } from '../../redux/features/bookSlice'
 import { AppDispatch } from '../../redux/store'
+import createBooking from '../../libs/createBooking'
+import getVenues from '../../libs/getVenues'
+import type { VenueItem } from '../../../interface'
 import dayjs, { Dayjs } from 'dayjs'
 
 export default function BookingPage() {
+  const { data: session, status } = useSession()
   const dispatch = useDispatch<AppDispatch>()
+
   const [name, setName] = useState('')
   const [tel, setTel] = useState('')
-  const [venue, setVenue] = useState('')
+  const [campgroundId, setCampgroundId] = useState('')
   const [bookDate, setBookDate] = useState<Dayjs | null>(null)
+  const [venues, setVenues] = useState<VenueItem[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = () => {
-    if (!name || !tel || !venue || !bookDate) return
-    dispatch(addBooking({
-      nameLastname: name,
-      tel,
-      venue,
-      bookDate: bookDate.format('YYYY/MM/DD')
-    }))
+  // Redirect unauthenticated users
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      signIn(undefined, { callbackUrl: '/booking' })
+    }
+  }, [status])
+
+  // Fetch campground list on mount
+  useEffect(() => {
+    getVenues()
+      .then((json) => setVenues(json.data))
+      .catch(() => setError('Failed to load campgrounds'))
+  }, [])
+
+  const handleSubmit = async () => {
+    setError(null)
+    setSuccess(false)
+
+    if (!name || !tel || !campgroundId || !bookDate) return
+    if (!session?.user?.token) {
+      signIn(undefined, { callbackUrl: '/booking' })
+      return
+    }
+
+    setLoading(true)
+    try {
+      const booking = await createBooking(
+        campgroundId,
+        bookDate.format('YYYY-MM-DD'),
+        session.user.token
+      )
+
+      const selectedVenue = venues.find((v) => v._id === campgroundId)
+      dispatch(addBooking({
+        nameLastname: name,
+        tel,
+        venue: selectedVenue?.name ?? campgroundId,
+        bookDate: bookDate.format('YYYY/MM/DD'),
+      }))
+
+      setSuccess(true)
+      setName('')
+      setTel('')
+      setCampgroundId('')
+      setBookDate(null)
+    } catch (err: any) {
+      const status = err?.message?.match(/(\d{3})/)?.[1]
+      if (status === '400') {
+        setError('You have reached the 3-booking limit.')
+      } else if (status === '404') {
+        setError('Campground not found.')
+      } else {
+        setError(err?.message ?? 'Failed to create booking.')
+      }
+    } finally {
+      setLoading(false)
+    }
   }
+
+  if (status === 'loading') return null
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-100 py-12 px-4 sm:px-6 lg:px-8">
@@ -34,6 +95,9 @@ export default function BookingPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl p-8 md:p-10 space-y-8">
+          {error && <Alert severity="error">{error}</Alert>}
+          {success && <Alert severity="success">Booking created successfully!</Alert>}
+
           <div className="space-y-6">
             <TextField
               variant="standard"
@@ -56,12 +120,13 @@ export default function BookingPage() {
               id="venue"
               fullWidth
               displayEmpty
-              value={venue}
-              onChange={(e) => setVenue(e.target.value)}
+              value={campgroundId}
+              onChange={(e) => setCampgroundId(e.target.value)}
             >
-              <MenuItem value="Bloom">The Bloom Pavilion</MenuItem>
-              <MenuItem value="Spark">Spark Space</MenuItem>
-              <MenuItem value="GrandTable">The Grand Table</MenuItem>
+              <MenuItem value="" disabled>Select a campground</MenuItem>
+              {venues.map((v) => (
+                <MenuItem key={v._id} value={v._id}>{v.name}</MenuItem>
+              ))}
             </Select>
             <div className="pt-2">
               <DateReserve onDateChange={(date: Dayjs | null) => setBookDate(date)} />
@@ -71,9 +136,10 @@ export default function BookingPage() {
           <button
             name="Book Venue"
             onClick={handleSubmit}
-            className="w-full py-4 px-6 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-bold text-lg rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-1 focus:outline-none focus:ring-4 focus:ring-blue-300"
+            disabled={loading}
+            className="w-full py-4 px-6 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-bold text-lg rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-1 focus:outline-none focus:ring-4 focus:ring-blue-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Book Venue
+            {loading ? 'Booking...' : 'Book Venue'}
           </button>
         </div>
       </div>
